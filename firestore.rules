@@ -1,0 +1,326 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(val, maxSize) {
+      return val is list && val.size() <= maxSize && (val.size() == 0 || val[0] is string);
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isNonNegInt(val, maxVal) {
+      return val is int && val >= 0 && val <= maxVal;
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             isStringBounded(data.callsign, 2, 20) &&
+             data.level is int && data.level >= 1 && data.level <= 999 &&
+             isNonNegInt(data.xp, 100000000) &&
+             isNonNegInt(data.credits, 10000000) &&
+             isStringBounded(data.primaryWeaponId, 1, 48) &&
+             isStringBounded(data.secondaryWeaponId, 1, 48) &&
+             isStringBounded(data.equipmentId, 1, 48) &&
+             isStringBounded(data.primarySkinId, 1, 48) &&
+             isStringBounded(data.secondarySkinId, 1, 48) &&
+             isStringBounded(data.characterId, 1, 48) &&
+             (!('favoriteSkinIds' in data) || isBoundedStringList(data.favoriteSkinIds, 30)) &&
+             (!('outfitId' in data) || isStringBounded(data.outfitId, 1, 48)) &&
+             (!('helmetId' in data) || isStringBounded(data.helmetId, 1, 48)) &&
+             (!('maskId' in data) || isStringBounded(data.maskId, 1, 48)) &&
+             (!('glovesId' in data) || isStringBounded(data.glovesId, 1, 48)) &&
+             (!('backpackId' in data) || isStringBounded(data.backpackId, 1, 48)) &&
+             (!('characterSkinId' in data) || isStringBounded(data.characterSkinId, 1, 48)) &&
+             (!('nameTagStyle' in data) || isStringBounded(data.nameTagStyle, 1, 48)) &&
+             (!('ownedWeaponIds' in data) || isBoundedStringList(data.ownedWeaponIds, 40)) &&
+             (!('ownedSkinIds' in data) || isBoundedStringList(data.ownedSkinIds, 80)) &&
+             (!('ownedCosmeticIds' in data) || isBoundedStringList(data.ownedCosmeticIds, 80)) &&
+             (!('claimedDailyRewardDay' in data) || isStringBounded(data.claimedDailyRewardDay, 0, 20)) &&
+             (!('matchesPlayed' in data) || isNonNegInt(data.matchesPlayed, 1000000)) &&
+             (!('matchesWon' in data) || isNonNegInt(data.matchesWon, 1000000)) &&
+             (!('totalEliminations' in data) || isNonNegInt(data.totalEliminations, 10000000)) &&
+             (!('totalDeaths' in data) || isNonNegInt(data.totalDeaths, 10000000)) &&
+             (!('totalShotsFired' in data) || isNonNegInt(data.totalShotsFired, 100000000)) &&
+             (!('totalShotsHit' in data) || isNonNegInt(data.totalShotsHit, 100000000)) &&
+             (!('bestPracticeScore' in data) || isNonNegInt(data.bestPracticeScore, 10000000)) &&
+             (!('locationSharingEnabled' in data) || data.locationSharingEnabled is bool) &&
+             (!('aimSensitivity' in data) || (data.aimSensitivity is number && data.aimSensitivity >= 0.3 && data.aimSensitivity <= 3.0)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMatchRecord(data) {
+      return (data.mode in ['FFA', 'TDM', 'PRACTICE']) &&
+             data.won is bool &&
+             data.placement is int && data.placement >= 1 && data.placement <= 10 &&
+             isNonNegInt(data.eliminations, 999) &&
+             isNonNegInt(data.deaths, 999) &&
+             isNonNegInt(data.score, 999999) &&
+             isNonNegInt(data.shotsFired, 99999) &&
+             isNonNegInt(data.shotsHit, 99999) &&
+             data.shotsHit <= data.shotsFired &&
+             isNonNegInt(data.durationSeconds, 7200) &&
+             isNonNegInt(data.xpEarned, 100000) &&
+             isNonNegInt(data.creditsEarned, 50000) &&
+             isStringBounded(data.weaponId, 1, 48) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMatchRoom(data, roomId) {
+      return isValidRoomCode(data.roomCode) &&
+             data.roomCode == roomId &&
+             isStringBounded(data.hostUid, 1, 128) &&
+             (data.mode in ['FFA', 'TDM']) &&
+             (data.status in ['LOBBY', 'ACTIVE', 'FINISHED']) &&
+             data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 5 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 5 &&
+             data.memberUids[0] is string &&
+             data.durationSeconds is int && data.durationSeconds >= 60 && data.durationSeconds <= 600 &&
+             data.simulatedArena is bool &&
+             data.arenaRadiusMeters is int && data.arenaRadiusMeters >= 30 && data.arenaRadiusMeters <= 300 &&
+             (!('winnerUid' in data) || isStringBounded(data.winnerUid, 0, 128)) &&
+             (!('winnerName' in data) || isStringBounded(data.winnerName, 0, 40)) &&
+             (!('matchStartedAt' in data) || isValidTimestamp(data.matchStartedAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoomPlayer(data, roomId, playerId) {
+      return data.uid is string && data.uid == playerId &&
+             data.roomCode is string && data.roomCode == roomId &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 5 &&
+             data.memberUids[0] is string &&
+             isStringBounded(data.callsign, 2, 20) &&
+             (data.team in ['BLUE', 'RED', 'FFA']) &&
+             data.connected is bool &&
+             data.ready is bool &&
+             data.health is int && data.health >= 0 && data.health <= 100 &&
+             data.maxHealth is int && data.maxHealth == 100 &&
+             data.ammo is int && data.ammo >= 0 && data.ammo <= 120 &&
+             isNonNegInt(data.score, 99999) &&
+             isNonNegInt(data.eliminations, 999) &&
+             isNonNegInt(data.deaths, 999) &&
+             isNonNegInt(data.shotsFired, 9999) &&
+             isNonNegInt(data.shotsHit, 9999) &&
+             data.relX is number && data.relX >= -500 && data.relX <= 500 &&
+             data.relZ is number && data.relZ >= -500 && data.relZ <= 500 &&
+             data.gpsAccuracyMeters is number && data.gpsAccuracyMeters >= 0 && data.gpsAccuracyMeters <= 500 &&
+             isStringBounded(data.weaponId, 1, 48) &&
+             isStringBounded(data.skinId, 1, 48) &&
+             isStringBounded(data.characterId, 1, 48) &&
+             isStringBounded(data.outfitId, 1, 48) &&
+             isStringBounded(data.helmetId, 1, 48) &&
+             isNonNegInt(data.lastFireSeq, 1000000) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCombatEvent(data) {
+      return data.senderUid is string && data.senderUid == request.auth.uid &&
+             isStringBounded(data.targetUid, 1, 128) &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 5 &&
+             data.memberUids[0] is string &&
+             (data.eventType in ['HIT', 'ELIM', 'FIRE', 'RELOAD', 'JOIN', 'LEAVE']) &&
+             data.damage is int && data.damage >= 0 && data.damage <= 150 &&
+             isStringBounded(data.weaponId, 1, 48) &&
+             isStringBounded(data.senderName, 1, 24) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profiles (strictly owner-isolated)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'callsign', 'level', 'xp', 'credits', 'primaryWeaponId', 'secondaryWeaponId', 'equipmentId', 'primarySkinId', 'secondarySkinId', 'characterId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'callsign', 'level', 'xp', 'credits',
+                         'primaryWeaponId', 'secondaryWeaponId', 'equipmentId',
+                         'primarySkinId', 'secondarySkinId', 'favoriteSkinIds',
+                         'characterId', 'outfitId', 'helmetId', 'maskId', 'glovesId', 'backpackId', 'characterSkinId', 'nameTagStyle',
+                         'ownedWeaponIds', 'ownedSkinIds', 'ownedCosmeticIds', 'claimedDailyRewardDay',
+                         'matchesPlayed', 'matchesWon', 'totalEliminations', 'totalDeaths', 'totalShotsFired', 'totalShotsHit', 'bestPracticeScore',
+                         'locationSharingEnabled', 'aimSensitivity', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'callsign', 'level', 'xp', 'credits',
+                         'primaryWeaponId', 'secondaryWeaponId', 'equipmentId',
+                         'primarySkinId', 'secondarySkinId', 'favoriteSkinIds',
+                         'characterId', 'outfitId', 'helmetId', 'maskId', 'glovesId', 'backpackId', 'characterSkinId', 'nameTagStyle',
+                         'ownedWeaponIds', 'ownedSkinIds', 'ownedCosmeticIds', 'claimedDailyRewardDay',
+                         'matchesPlayed', 'matchesWon', 'totalEliminations', 'totalDeaths', 'totalShotsFired', 'totalShotsHit', 'bestPracticeScore',
+                         'locationSharingEnabled', 'aimSensitivity', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. Match History Subcollection (strictly owner-isolated, immutable records)
+      match /matches/{matchId} {
+        allow get: if isOwner(userId) && isValidId(matchId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(matchId) &&
+                         incoming().keys().hasAll(['mode', 'won', 'placement', 'eliminations', 'deaths', 'score', 'shotsFired', 'shotsHit', 'durationSeconds', 'xpEarned', 'creditsEarned', 'weaponId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['mode', 'won', 'placement', 'eliminations', 'deaths', 'score', 'shotsFired', 'shotsHit', 'durationSeconds', 'xpEarned', 'creditsEarned', 'weaponId', 'createdAt']) &&
+                         isValidMatchRecord(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(matchId);
+      }
+    }
+
+    // 3. Multiplayer AR Rooms (keyed by 6-char uppercase room code)
+    match /rooms/{roomId} {
+      // Players with the 6-char room code can view the room to join; list requires membership
+      allow get: if isSignedIn() && isValidRoomCode(roomId);
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn() &&
+                       isValidRoomCode(roomId) &&
+                       incoming().keys().hasAll(['roomCode', 'hostUid', 'mode', 'status', 'maxPlayers', 'memberUids', 'durationSeconds', 'simulatedArena', 'arenaRadiusMeters', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['roomCode', 'hostUid', 'mode', 'status', 'maxPlayers', 'memberUids', 'durationSeconds', 'simulatedArena', 'arenaRadiusMeters', 'winnerUid', 'winnerName', 'matchStartedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().status == 'LOBBY' &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       isValidMatchRoom(incoming(), roomId);
+
+      // Action-based update with terminal state locking when FINISHED
+      allow update: if isSignedIn() &&
+                       isValidRoomCode(roomId) &&
+                       isValidMatchRoom(incoming(), roomId) &&
+                       existing().status != 'FINISHED' &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Host action: start match, switch mode, or finish match
+                         (existing().hostUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'status', 'durationSeconds', 'simulatedArena', 'arenaRadiusMeters', 'winnerUid', 'winnerName', 'matchStartedAt', 'memberUids', 'updatedAt'])) ||
+                         // Join action: signed-in user adds only themselves during LOBBY
+                         (existing().status == 'LOBBY' &&
+                          !(request.auth.uid in existing().memberUids) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().memberUids.size() <= existing().maxPlayers &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])) ||
+                         // Leave action: member removes only themselves
+                         (request.auth.uid in existing().memberUids &&
+                          !(request.auth.uid in incoming().memberUids) &&
+                          existing().memberUids.hasAll(incoming().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                          incoming().memberUids.size() >= 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidRoomCode(roomId) && existing().hostUid == request.auth.uid;
+
+      // 4. Room Players Subcollection (max 5 players; no raw GPS coords)
+      match /players/{playerId} {
+        allow get: if isSignedIn() && isValidId(playerId) && (
+          request.auth.uid == playerId ||
+          request.auth.uid in resource.data.memberUids
+        );
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(playerId) &&
+                         request.auth.uid == playerId &&
+                         incoming().keys().hasAll(['uid', 'roomCode', 'memberUids', 'callsign', 'team', 'connected', 'ready', 'health', 'maxHealth', 'ammo', 'score', 'eliminations', 'deaths', 'shotsFired', 'shotsHit', 'relX', 'relZ', 'gpsAccuracyMeters', 'weaponId', 'skinId', 'characterId', 'outfitId', 'helmetId', 'lastFireSeq', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['uid', 'roomCode', 'memberUids', 'callsign', 'team', 'connected', 'ready', 'health', 'maxHealth', 'ammo', 'score', 'eliminations', 'deaths', 'shotsFired', 'shotsHit', 'relX', 'relZ', 'gpsAccuracyMeters', 'weaponId', 'skinId', 'characterId', 'outfitId', 'helmetId', 'lastFireSeq', 'createdAt', 'updatedAt']) &&
+                         (request.auth.uid in incoming().memberUids) &&
+                         isValidRoomPlayer(incoming(), roomId, playerId) &&
+                         exists(/databases/$(database)/documents/rooms/$(roomId));
+
+        allow update: if isSignedIn() &&
+                         isValidId(playerId) &&
+                         isValidRoomPlayer(incoming(), roomId, playerId) &&
+                         incoming().uid == existing().uid &&
+                         incoming().roomCode == existing().roomCode &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Player updates own state
+                           (request.auth.uid == playerId &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'memberUids', 'callsign', 'team', 'connected', 'ready',
+                              'health', 'ammo', 'score', 'eliminations', 'deaths',
+                              'shotsFired', 'shotsHit', 'relX', 'relZ', 'gpsAccuracyMeters',
+                              'weaponId', 'skinId', 'characterId', 'outfitId', 'helmetId',
+                              'lastFireSeq', 'updatedAt'
+                            ])) ||
+                           // Joining/leaving member syncs memberUids list so query filters match
+                           (request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(playerId) && request.auth.uid == playerId;
+      }
+
+      // 5. Room Combat Events Subcollection (immutable event stream)
+      match /events/{eventId} {
+        allow get: if isSignedIn() && isValidId(eventId) && (request.auth.uid in resource.data.memberUids);
+        allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
+
+        allow create: if isSignedIn() &&
+                         isValidId(eventId) &&
+                         incoming().keys().hasAll(['senderUid', 'targetUid', 'memberUids', 'eventType', 'damage', 'weaponId', 'senderName', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderUid', 'targetUid', 'memberUids', 'eventType', 'damage', 'weaponId', 'senderName', 'createdAt']) &&
+                         (request.auth.uid in incoming().memberUids) &&
+                         isValidCombatEvent(incoming()) &&
+                         exists(/databases/$(database)/documents/rooms/$(roomId));
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

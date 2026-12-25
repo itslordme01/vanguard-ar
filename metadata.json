@@ -1,0 +1,6 @@
+{
+  "name": "Vanguard AR",
+  "description": "Location-based multiplayer AR tactical shooter with gyro-free camera aiming, drone practice mode, weapon loadouts, skins, and operator customization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

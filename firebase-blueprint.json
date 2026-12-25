@@ -1,0 +1,161 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile, loadout, skins, operator cosmetics, currency, inventory, privacy settings, and career statistics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "callsign": { "type": "string", "description": "Display callsign (2-20 chars)." },
+        "level": { "type": "integer", "description": "Player level (>= 1)." },
+        "xp": { "type": "integer", "description": "Total XP earned." },
+        "credits": { "type": "integer", "description": "Virtual in-game credits." },
+        "primaryWeaponId": { "type": "string", "description": "Equipped primary weapon ID." },
+        "secondaryWeaponId": { "type": "string", "description": "Equipped secondary weapon ID." },
+        "equipmentId": { "type": "string", "description": "Equipped tactical equipment ID." },
+        "primarySkinId": { "type": "string", "description": "Equipped skin ID for primary weapon." },
+        "secondarySkinId": { "type": "string", "description": "Equipped skin ID for secondary weapon." },
+        "favoriteSkinIds": { "type": "array", "description": "Favorited skin IDs (max 30)." },
+        "characterId": { "type": "string", "description": "Selected operator character ID." },
+        "outfitId": { "type": "string", "description": "Equipped outfit ID." },
+        "helmetId": { "type": "string", "description": "Equipped helmet ID." },
+        "maskId": { "type": "string", "description": "Equipped mask ID." },
+        "glovesId": { "type": "string", "description": "Equipped gloves ID." },
+        "backpackId": { "type": "string", "description": "Equipped backpack ID." },
+        "characterSkinId": { "type": "string", "description": "Equipped operator armor finish ID." },
+        "nameTagStyle": { "type": "string", "description": "Equipped name tag banner style ID." },
+        "ownedWeaponIds": { "type": "array", "description": "Unlocked weapon IDs (max 40)." },
+        "ownedSkinIds": { "type": "array", "description": "Unlocked weapon skin IDs (max 80)." },
+        "ownedCosmeticIds": { "type": "array", "description": "Unlocked operator cosmetic IDs (max 80)." },
+        "claimedDailyRewardDay": { "type": "string", "description": "UTC date string of last daily claim." },
+        "matchesPlayed": { "type": "integer", "description": "Total matches played." },
+        "matchesWon": { "type": "integer", "description": "Total matches won." },
+        "totalEliminations": { "type": "integer", "description": "Total eliminations." },
+        "totalDeaths": { "type": "integer", "description": "Total deaths." },
+        "totalShotsFired": { "type": "integer", "description": "Total shots fired." },
+        "totalShotsHit": { "type": "integer", "description": "Total shots hit." },
+        "bestPracticeScore": { "type": "integer", "description": "Best drone practice score." },
+        "locationSharingEnabled": { "type": "boolean", "description": "Opt-in flag for coarse arena GPS proximity." },
+        "aimSensitivity": { "type": "number", "description": "Optical flow camera aim sensitivity (0.3-3.0)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of profile creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last profile update." }
+      },
+      "required": ["userId", "callsign", "level", "xp", "credits", "primaryWeaponId", "secondaryWeaponId", "equipmentId", "primarySkinId", "secondarySkinId", "characterId", "createdAt", "updatedAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Completed match or drone practice summary for a user.",
+      "type": "object",
+      "properties": {
+        "mode": { "type": "string", "enum": ["FFA", "TDM", "PRACTICE"] },
+        "won": { "type": "boolean" },
+        "placement": { "type": "integer" },
+        "eliminations": { "type": "integer" },
+        "deaths": { "type": "integer" },
+        "score": { "type": "integer" },
+        "shotsFired": { "type": "integer" },
+        "shotsHit": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "creditsEarned": { "type": "integer" },
+        "weaponId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mode", "won", "placement", "eliminations", "deaths", "score", "shotsFired", "shotsHit", "durationSeconds", "xpEarned", "creditsEarned", "weaponId", "createdAt"]
+    },
+    "MatchRoom": {
+      "title": "MatchRoom",
+      "description": "Shared AR multiplayer room supporting 2-5 players with room code, mode, and status.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "6-character uppercase room code." },
+        "hostUid": { "type": "string", "description": "UID of room creator." },
+        "mode": { "type": "string", "enum": ["FFA", "TDM"] },
+        "status": { "type": "string", "enum": ["LOBBY", "ACTIVE", "FINISHED"] },
+        "maxPlayers": { "type": "integer", "description": "Between 2 and 5." },
+        "memberUids": { "type": "array", "description": "List of participant UIDs (max 5)." },
+        "durationSeconds": { "type": "integer" },
+        "simulatedArena": { "type": "boolean" },
+        "arenaRadiusMeters": { "type": "integer" },
+        "winnerUid": { "type": "string" },
+        "winnerName": { "type": "string" },
+        "matchStartedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomCode", "hostUid", "mode", "status", "maxPlayers", "memberUids", "durationSeconds", "simulatedArena", "arenaRadiusMeters", "createdAt", "updatedAt"]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "Player combat state, equipped cosmetic appearance, and quantized relative arena offset (never raw GPS coordinates).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "roomCode": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "callsign": { "type": "string" },
+        "team": { "type": "string", "enum": ["BLUE", "RED", "FFA"] },
+        "connected": { "type": "boolean" },
+        "ready": { "type": "boolean" },
+        "health": { "type": "integer" },
+        "maxHealth": { "type": "integer" },
+        "ammo": { "type": "integer" },
+        "score": { "type": "integer" },
+        "eliminations": { "type": "integer" },
+        "deaths": { "type": "integer" },
+        "shotsFired": { "type": "integer" },
+        "shotsHit": { "type": "integer" },
+        "relX": { "type": "number", "description": "Quantized relative arena X offset in meters (no raw GPS)." },
+        "relZ": { "type": "number", "description": "Quantized relative arena Z offset in meters (no raw GPS)." },
+        "gpsAccuracyMeters": { "type": "number" },
+        "weaponId": { "type": "string" },
+        "skinId": { "type": "string" },
+        "characterId": { "type": "string" },
+        "outfitId": { "type": "string" },
+        "helmetId": { "type": "string" },
+        "lastFireSeq": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "roomCode", "memberUids", "callsign", "team", "connected", "ready", "health", "maxHealth", "ammo", "score", "eliminations", "deaths", "shotsFired", "shotsHit", "relX", "relZ", "gpsAccuracyMeters", "weaponId", "skinId", "characterId", "outfitId", "helmetId", "lastFireSeq", "createdAt", "updatedAt"]
+    },
+    "CombatEvent": {
+      "title": "CombatEvent",
+      "description": "Immutable match event for hits, eliminations, firing, and reload notifications.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "targetUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "eventType": { "type": "string", "enum": ["HIT", "ELIM", "FIRE", "RELOAD", "JOIN", "LEAVE"] },
+        "damage": { "type": "integer" },
+        "weaponId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "targetUid", "memberUids", "eventType", "damage", "weaponId", "senderName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile and persistent loadout/inventory."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "User's private match history and practice records."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/MatchRoom" },
+      "description": "Multiplayer AR room keyed by 6-character uppercase room code."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/RoomPlayer" },
+      "description": "Participant state and approximate arena offsets inside a room."
+    },
+    "/rooms/{roomId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/CombatEvent" },
+      "description": "Immutable real-time combat events inside a room."
+    }
+  }
+}
